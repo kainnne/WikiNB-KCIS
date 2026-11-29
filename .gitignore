@@ -56,3 +56,7 @@ wiki/teachers/*/private/**
 
 # Wrangler local cache contains private runtime state.
 .wrangler/
+
+# Wrangler local secrets
+.dev.vars
+**/.dev.vars
