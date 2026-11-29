@@ -60,6 +60,8 @@ function setStoredToken(token) {
 
 /** The sign-in dialog (school-account.js) shares this token so phones, which block the API cookie, stay signed in. */
 export function sessionToken() { return getStoredToken(); }
+/** Headers for API calls. Safari, iPhones and browsers that block third-party cookies never send the API's cookie, so always add the stored token. */
+export function authHeaders(extra = {}) { const tok = getStoredToken(); return tok ? {...extra, Authorization: `Bearer ${tok}`} : {...extra}; }
 export function rememberSessionToken(token) { if (token) setStoredToken(token); }
 
 /** 同步提示：僅有 localStorage token。不可當成資安依據，只用來決定連到 login 還是 note。 */

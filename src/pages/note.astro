@@ -42,7 +42,7 @@ const base = import.meta.env.BASE_URL;
   import { loginHrefWithNext, markdownToHtml } from '../scripts/md-render.js';
   import { t } from '../scripts/i18n.js';
   import {createReaderControls,bindReaderCopy} from '../scripts/reader-controls.js';
-  import {readSchoolDocuments,downloadSchoolDocument} from '../scripts/shared-documents.js';
+  import {readSchoolDocuments,downloadSchoolDocument,resolveDocumentAssets} from '../scripts/shared-documents.js';
 
   function pageBase() {
     return document.documentElement.dataset.base || '/WikiNB-KCIS/';
@@ -77,8 +77,7 @@ const base = import.meta.env.BASE_URL;
     renderDocumentKeywords();
     document.getElementById('note-meta').textContent=data.filename;
     const body=document.getElementById('note-body');body.innerHTML=markdownToHtml(String(data.markdown||'').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/,''),{base:pageBase(),linkifyWiki:false});
-    const {getAuthUrl}=await import('../scripts/auth-client.js');
-    body.querySelectorAll('a[href],img[src]').forEach(node=>{const attribute=node.tagName==='IMG'?'src':'href',value=node.getAttribute(attribute);if(value?.startsWith('/api/library/'))node.setAttribute(attribute,getAuthUrl()+value);});
+    resolveDocumentAssets(body);
     if(!data.markdown)body.textContent=t('document.noMarkdown');
     document.getElementById('note-document-downloads').classList.remove('hidden');document.getElementById('note-document-downloads').classList.add('flex');document.getElementById('note-document-markdown').hidden=!data.markdown;
     loading.classList.add('hidden');gate.classList.add('hidden');article.classList.remove('hidden');if(params.get('fs')==='1')reader.expand();

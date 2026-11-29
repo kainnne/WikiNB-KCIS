@@ -1,4 +1,5 @@
-import {getAuthUrl, fetchMe, isTeacherUser} from './auth-client.js';
+import {getAuthUrl, authHeaders, fetchMe, isTeacherUser} from './auth-client.js';
+import {resolveDocumentAssets} from './shared-documents.js';
 import {markdownToHtml} from './md-render.js';
 import {createReaderControls,bindReaderCopy} from './reader-controls.js';
 import {t,uiError} from './i18n.js';
@@ -8,7 +9,7 @@ let files=[],role='',current=null,busy=false;
 bindReaderCopy(el('library-copy'), () => pageBase+'note?'+new URLSearchParams({file:current.id}));
 const base=getAuthUrl(), pageBase=document.documentElement.dataset.base;
 async function request(path,body){
-  const response=await fetch(base+'/api/library'+path,{method:body===undefined?'GET':'POST',credentials:'include',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(path==='/chat'?240000:30000)});
+  const response=await fetch(base+'/api/library'+path,{method:body===undefined?'GET':'POST',credentials:'include',cache:'no-store',headers:authHeaders(body===undefined?{}:{'Content-Type':'application/json'}),body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(path==='/chat'?240000:30000)});
   const data=await response.json();if(!response.ok)throw Object.assign(Error(data.error||'Request failed'),{status:response.status});return data;
 }
 function status(text=''){el('library-status').textContent=text;}
@@ -28,7 +29,7 @@ function render(){
 }
 function renderMarkdown(target,text){
   target.innerHTML=markdownToHtml(String(text).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/,''),{base:pageBase,linkifyWiki:false});
-  target.querySelectorAll('img[src],a[href]').forEach(node=>{const attribute=node.tagName==='IMG'?'src':'href';const value=node.getAttribute(attribute);if(value?.startsWith('/api/library/'))node.setAttribute(attribute,base+value);});
+  resolveDocumentAssets(target);
 }
 async function openFile(id){
   current=await request('/files/'+id);el('library-files').hidden=true;el('library-reader').hidden=false;
@@ -36,7 +37,7 @@ async function openFile(id){
   el('library-markdown-download').hidden=!current.markdown;renderMarkdown(el('library-markdown'),current.markdown||t('document.noMarkdown'));
 }
 async function download(converted=false){
-  const response=await fetch(base+`/api/library/files/${current.id}/${converted?'markdown':'download'}`,{credentials:'include'});
+  const response=await fetch(base+`/api/library/files/${current.id}/${converted?'markdown':'download'}`,{credentials:'include',headers:authHeaders()});
   if(!response.ok)throw Error('Download failed');
   const url=URL.createObjectURL(await response.blob()),anchor=document.createElement('a');anchor.href=url;anchor.download=converted?current.filename.replace(/\.[^.]+$/,'.md'):current.filename;anchor.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

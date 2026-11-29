@@ -1,4 +1,4 @@
-import {fetchMe, isTeacherUser, getAuthUrl} from './auth-client.js';
+import {fetchMe, isTeacherUser, getAuthUrl, authHeaders} from './auth-client.js';
 import {t,uiError} from './i18n.js';
 const el=id=>document.getElementById(id);
 const form=el('document-upload-form'), drop=el('upload-dropzone'), picker=el('upload-files');
@@ -66,7 +66,7 @@ form.addEventListener('submit',async event=>{
     item.error='';item.state='upload.converting';draw();
     try{
       const bytes=new Uint8Array(await item.file.arrayBuffer());let binary='';for(let n=0;n<bytes.length;n+=32768)binary+=String.fromCharCode(...bytes.subarray(n,n+32768));
-      const response=await fetch(getAuthUrl()+'/api/library/upload',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:item.file.name,contentBase64:btoa(binary),keywords:extra}),signal:AbortSignal.timeout(180000)});
+      const response=await fetch(getAuthUrl()+'/api/library/upload',{method:'POST',credentials:'include',headers:authHeaders({'Content-Type':'application/json'}),body:JSON.stringify({filename:item.file.name,contentBase64:btoa(binary),keywords:extra}),signal:AbortSignal.timeout(180000)});
       const result=await response.json();if(!response.ok)throw Error(result.error||'Upload failed');
       item.id=result.id;item.state=result.status==='conversion-failed'?'upload.conversionFailed':result.readable?'upload.converted':'upload.noText';
     }catch(error){item.error=uiError(error,t('upload.failed'));}
