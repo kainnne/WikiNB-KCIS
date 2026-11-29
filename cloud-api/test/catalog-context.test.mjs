@@ -10,7 +10,7 @@ function row(id, metadata, markdown = '') {
 }
 
 async function capture(t, message, rows = [], override) {
-  const env = {DB: {prepare: () => ({all: async () => ({results: rows})})}, KCIS_SYSTEM_PROMPT: override};
+  const env = {DB: {prepare: () => ({all: async () => ({results: rows})})}, KCIS_SYSTEM_PROMPT: override, GEMINI_API_KEY: 'synthetic-test-key'};
   let body;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     body = JSON.parse(options.body);

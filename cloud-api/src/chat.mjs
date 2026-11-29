@@ -215,6 +215,8 @@ export async function chatAnswer(env, input, role, user) {
     language;
   const deadline = AbortSignal.timeout(45000),
     started = Date.now();
+  if (!env.OPENAI_API_KEY && !env.GEMINI_API_KEY)
+    throw Object.assign(Error("KCIS AI is not switched on yet: the administrator has not set an AI API key. 管理員尚未設定 AI 金鑰，KCIS AI 暫時不能使用。" + helpLine(env)), {status: 503, code: "AI_NOT_CONFIGURED", retryable: false});
   if (env.OPENAI_API_KEY)
     return openaiAnswer({env, system, message, context, history: input.history, deadline, started, role, user, sources,
       runTool: (name, args, index) => {
@@ -337,13 +339,15 @@ async function whoHash(env, user) {
   const data = new TextEncoder().encode((env.SESSION_SECRET || "") + "|ai|" + user.email.toLowerCase());
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256", data))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-// Who to reach when KCIS AI cannot help. The contact line lives in env.AI_HUMAN_CONTACT so no address sits in this public repo.
+// Who to reach when KCIS AI cannot help. The person is env.AI_HUMAN_WHO (wrangler.json) and the contact line env.AI_HUMAN_CONTACT
+// (secret), so a school copy sets its own and no address sits in this public repo.
+const humanWho = (env) => env.AI_HUMAN_WHO || "the school IT office (資訊組)";
 const humanHelp = (env) => `Human help
 - Some things need a person. Hand off when the user asks for a real person, a teacher or staff; reports a bug, an error, a wrong question or a broken page; has an account, PIN, permission or sign-in problem you cannot solve; complains or is upset; asks who to contact or how to reach a teacher or office; asks for a decision, exception or policy answer that only the school can give; or when you have already tried twice and the problem is still not solved (never keep repeating the same advice).
-- Then say it once, briefly, in the user's language: contact the IT team's digital learning engineer Kaine Zhu (資訊組 數位教學工程師 朱璽) by ${env.AI_HUMAN_CONTACT || "Google Chat, school email, or school extension #2702"}. Write the contact methods exactly as given, as one short bullet list. Ask them to include what they were doing and this answer's trace code (追溯碼 in Chinese), so the engineer can find this conversation. Quote only the code given in the input after "Trace code for this answer" and label it 追溯碼 in Chinese or trace code in English; never make one up.
-- You cannot forward messages, open tickets or contact anyone yourself. Never say you have passed the request on; tell the user how to reach the engineer.
-- Do not promise a reply time or that the problem will be fixed. Do not guess a specific teacher's name or contact; Kaine Zhu will pass the request on. Keep helping with anything you can answer meanwhile.`;
-const HELP_LINE = " Need help? Contact 資訊組 朱璽 (Kaine Zhu) by Google Chat or email, or visit the IT office.";
+- Then say it once, briefly, in the user's language: contact ${humanWho(env)} by ${env.AI_HUMAN_CONTACT || "Google Chat or school email"}. Write the contact methods exactly as given, as one short bullet list. Ask them to include what they were doing and this answer's trace code (追溯碼 in Chinese), so they can find this conversation. Quote only the code given in the input after "Trace code for this answer" and label it 追溯碼 in Chinese or trace code in English; never make one up.
+- You cannot forward messages, open tickets or contact anyone yourself. Never say you have passed the request on; tell the user how to reach them.
+- Do not promise a reply time or that the problem will be fixed. Do not guess a specific teacher's name or contact; the contact above will pass the request on. Keep helping with anything you can answer meanwhile.`;
+const helpLine = (env) => " Need help? Contact " + (env.AI_HELP_SHORT || "the school IT office (資訊組)") + " by Google Chat or email, or visit the IT office.";
 async function logAi(env, row) {
   await env.DB.prepare("INSERT INTO ai_logs(trace,time,who,role,model,input,output,cached,ms,status,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
     .bind(row.trace, new Date().toISOString(), row.who || "", row.role || "", row.model || "", row.input || 0, row.output || 0, row.cached || 0, row.ms || 0, row.status, row.detail || "")
@@ -360,8 +364,8 @@ async function openaiAnswer({env, system, message, context, history, deadline, s
   ];
   const usage = {input: 0, output: 0, cached: 0};
   const gate = await guardCheck(env, who).catch(() => ({}));
-  if (gate.paused) { await logAi(env, {trace, who, role, model, status: "paused"}); throw Object.assign(Error("KCIS AI is paused by the administrator for a usage check. Please try again later." + HELP_LINE + " (" + trace + ")"), {status: 503, code: "AI_PAUSED", retryable: false}); }
-  if (gate.blocked) { await logAi(env, {trace, who, role, model, status: "blocked"}); throw Object.assign(Error("Your usage in the last hour was unusually high, so KCIS AI is paused for your account until tomorrow." + HELP_LINE + " (" + trace + ")"), {status: 429, code: "AI_BLOCKED", retryable: false}); }
+  if (gate.paused) { await logAi(env, {trace, who, role, model, status: "paused"}); throw Object.assign(Error("KCIS AI is paused by the administrator for a usage check. Please try again later." + helpLine(env) + " (" + trace + ")"), {status: 503, code: "AI_PAUSED", retryable: false}); }
+  if (gate.blocked) { await logAi(env, {trace, who, role, model, status: "blocked"}); throw Object.assign(Error("Your usage in the last hour was unusually high, so KCIS AI is paused for your account until tomorrow." + helpLine(env) + " (" + trace + ")"), {status: 429, code: "AI_BLOCKED", retryable: false}); }
   const fail = async (status, detail, error) => { await logAi(env, {trace, who, role, model, ...usage, ms: Date.now() - started, status, detail: String(detail)}); error.message += " (" + trace + ")"; throw error; };
   for (let turn = 0; turn < 5; turn++) {
     let response;
@@ -400,3 +404,6 @@ async function openaiAnswer({env, system, message, context, history, deadline, s
   }
   return fail("tool_limit", "", Error("AI tool limit reached."));
 }
+
+// Which model service answers, for /api/health and /api/codex/models. "none" until an API key secret is set.
+export const aiProvider = (env) => env.OPENAI_API_KEY ? "openai" : env.GEMINI_API_KEY ? "gemini" : "none";

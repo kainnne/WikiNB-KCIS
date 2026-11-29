@@ -2,9 +2,13 @@
   "name": "kcis-school-api",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-10-13",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
-  "observability": { "enabled": false },
+  "observability": {
+    "enabled": false
+  },
   "vars": {
     "FRONTEND_ORIGINS": "https://ai-tools.kcis.kainnne.com,https://wikinb.kcis.kainnne.com",
     "ALLOWED_EMAIL_DOMAINS": "kcis.com.tw,kcis.ntpc.edu.tw,knsh.com.tw",
@@ -13,7 +17,10 @@
     "SMTP_HOST": "smtp.gmail.com",
     "SMTP_PORT": "465",
     "SMTP_FROM": "KCIS AI <ryanzhu@kainnne.com>",
-    "FORUM_API_URL": "https://kcis-ai-forum-api.chaos60649.workers.dev"
+    "FORUM_API_URL": "https://kcis-ai-forum-api.chaos60649.workers.dev",
+    "ADMIN_EMAILS": "kainnne@kcis.com.tw",
+    "AI_HUMAN_WHO": "the IT team's digital learning engineer Kaine Zhu (資訊組 數位教學工程師 朱璽)",
+    "AI_HELP_SHORT": "資訊組 朱璽 (Kaine Zhu)"
   },
   "d1_databases": [
     {
@@ -23,5 +30,9 @@
       "migrations_dir": "migrations"
     }
   ],
-  "triggers": { "crons": ["*/5 * * * *"] }
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
 }

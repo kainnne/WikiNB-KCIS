@@ -17,8 +17,12 @@ export function allowedEmail(email, env) {
       .includes(email)
   );
 }
-export function roleFor(email) {
-  return email === "kainnne@kcis.com.tw"
+// Admins come from env.ADMIN_EMAILS (comma list, set in wrangler.json); a school copy sets its own.
+export function isAdminEmail(email, env) {
+  return (env?.ADMIN_EMAILS ?? "kainnne@kcis.com.tw").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean).includes(String(email || "").toLowerCase());
+}
+export function roleFor(email, env) {
+  return isAdminEmail(email, env)
     ? "admin"
     : email === "st101031616@gmail.com" ||
         /^[sj]\d{5}(?!\d)/.test(email.split("@")[0])

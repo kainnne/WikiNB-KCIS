@@ -3,6 +3,7 @@ import {
   allowedEmail,
   canonical,
   roleFor,
+  isAdminEmail,
   checkProfile,
   hash,
   signToken,
@@ -22,7 +23,7 @@ import {
   profileMarkdown,
   syncProfiles,
 } from "./library.mjs";
-import { chatAnswer } from "./chat.mjs";
+import { aiProvider, chatAnswer } from "./chat.mjs";
 import { adminPage, alert, guardAfter, guardCheck } from "./ai-guard.mjs";
 const cookieName = "wikinb_kcis_session",
   days = 7 * 86400;
@@ -135,7 +136,7 @@ async function firstUser(env, email) {
   let user = await getUser(env, email);
   const now = new Date().toISOString();
   if (!user) {
-    const role = roleFor(email),
+    const role = roleFor(email, env),
       base = email.split("@")[0];
     let nickname = base;
     for (let n = 1; n < 10000; n++) {
@@ -176,11 +177,11 @@ async function firstUser(env, email) {
   user.lastLoginAt = now;
   user.authType = "email-otp";
   user.role =
-    email === "kainnne@kcis.com.tw"
+    isAdminEmail(email, env)
       ? "admin"
       : ["teacher", "student"].includes(user.role)
         ? user.role
-        : roleFor(email);
+        : roleFor(email, env);
   await env.DB.prepare("UPDATE users SET data=? WHERE email=?")
     .bind(JSON.stringify(user), email)
     .run();
@@ -343,6 +344,8 @@ export default {
           hosting: "cloudflare-worker",
           localDependency: false,
           driveConfigured: !!env.GOOGLE_SERVICE_ACCOUNT_JSON,
+          mailConfigured: !!(env.SMTP_USER && env.SMTP_PASS),
+          aiProvider: aiProvider(env),
           conversion: false,
         });
       }
@@ -451,7 +454,7 @@ export default {
             ok: true,
             user: publicUser(user),
             token: await signToken(payload(user, sid), env.SESSION_SECRET, days),
-            admin: user.email === "kainnne@kcis.com.tw",
+            admin: isAdminEmail(user.email, env),
           },
           200,
           {
@@ -489,7 +492,7 @@ export default {
         return json({
           user: publicUser(user),
           token: await signToken(payload(user, sid), env.SESSION_SECRET, days),
-          admin: user.email === "kainnne@kcis.com.tw",
+          admin: isAdminEmail(user.email, env),
         });
       if (path === "/api/auth/logout" && method === "POST") {
         await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(sid).run();
@@ -549,9 +552,10 @@ export default {
       if (path === "/api/codex/models" && method === "GET")
         return json({
           ok: true,
-          provider: "gemini",
+          provider: aiProvider(env),
+          configured: aiProvider(env) !== "none",
           mode: "api-key",
-          defaultModel: env.LLM_MODEL,
+          defaultModel: env.OPENAI_API_KEY ? (env.OPENAI_MODEL_SMALL || "gpt-5.4-mini") : env.LLM_MODEL,
           defaultEffort: "default",
           models: [{ id: env.LLM_MODEL, label: "Default" }],
           efforts: [{ id: "default", label: "Default" }],
