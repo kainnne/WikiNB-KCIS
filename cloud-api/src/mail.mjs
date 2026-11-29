@@ -40,7 +40,7 @@ export async function sendMail(env, email, subjectText, text) {
   }
   try {
     await reply([220]);
-    await command("EHLO kcis-ai.kainnne.com", [250]);
+    await command("EHLO " + (env.SMTP_EHLO_HOST || "kcis-ai.kainnne.com"), [250]);
     await command("AUTH LOGIN", [334]);
     await command(Buffer.from(env.SMTP_USER || "").toString("base64"), [334]);
     await command(

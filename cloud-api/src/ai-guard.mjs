@@ -25,7 +25,7 @@ export async function alert(env, key, subject, text) {
   const tag = "alert:" + key + ":" + new Date().toISOString().slice(0, 13);
   const fresh = await env.DB.prepare("INSERT OR IGNORE INTO ai_state(key,value,until) VALUES(?,?,?)").bind(tag, "", Date.now() + 2 * 3600000).run();
   if (!fresh.meta?.changes || !env.AI_ALERT_EMAIL) return;
-  try { const { sendMail } = await import("./mail.mjs"); await sendMail(env, env.AI_ALERT_EMAIL, "[KCIS AI 警示] " + subject, text + "\n\n後台：https://kcis-school-api.chaos60649.workers.dev/admin/ai"); } catch { /* the admin page still shows it */ }
+  try { const { sendMail } = await import("./mail.mjs"); await sendMail(env, env.AI_ALERT_EMAIL, "[KCIS AI 警示] " + subject, text + "\n\n後台：" + (env.AI_ADMIN_URL || "https://kcis-school-api.chaos60649.workers.dev/admin/ai")); } catch { /* the admin page still shows it */ }
 }
 
 // After each answer: compare the last hour's tokens with the thresholds.
